@@ -9,7 +9,7 @@ import os
 import bz3
 from bz3 import compress, decompress
 from bz3 import open as _open
-from bz3.backends.cython import BZ3OmpCompressor, BZ3OmpDecompressor
+from bz3.backends import BZ3OmpCompressor, BZ3OmpDecompressor
 
 origin_data = b"124" * (1000 * 10**6 + 7)
 

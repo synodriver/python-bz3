@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-import glob
 import os
 import re
 import sys
 import sysconfig
 from collections import defaultdict
+from glob import glob
 
 try:
     from Cython.Build import cythonize
     from Cython.Compiler.Version import version as cython_version
     from packaging.version import Version
 except ImportError:
-    Cython = None
+    cython_version = None
 from setuptools import Extension, find_packages, setup
 from setuptools.command.build_ext import build_ext
 
@@ -27,7 +27,6 @@ if sys.platform.startswith("win"):
     extra_compile_args = ["-openmp"]
     extra_link_args = ["-openmp"]
 elif sys.platform.startswith("darwin"):
-    os.system("brew install libomp")
     extra_compile_args = ["-Xpreprocessor", "-fopenmp"]
     extra_link_args = ["-L/usr/local/lib", "-lomp"]
 else:
@@ -51,14 +50,22 @@ class build_ext_compiler_check(build_ext):
         args = BUILD_ARGS[compiler]
         for ext in self.extensions:
             ext.extra_compile_args.extend(args)
-            if self.compiler.compiler_type == "msvc":
-                ext.define_macros.extend([("restrict", "__restrict")])
+            if compiler == "msvc" and ext.name == "bz3.backends.cython._bz3":
+                # With MSVC /O2, __restrict produces invalid encoded blocks in libbzip3.
+                ext.define_macros.append(("restrict", ""))
         super().build_extensions()
 
 
-c_sources = ["bz3/backends/cython/_bz3.pyx"] + glob.glob("./dep/src/*.c")
-c_sources = list(filter(lambda x: "main" not in x, c_sources))
-define_macros = [("VERSION", '"1.5.3.r3-gfe3b43d"')]
+# bzip3.pxd includes the upstream CRC sources in the Cython translation unit.
+c_sources = [
+    "bz3/backends/cython/_bz3.pyx",
+    "dep/src/libbz3.c",
+    "dep/src/coder/bwt.c",
+    "dep/src/coder/cm.c",
+    "dep/src/coder/lzp.c",
+    "dep/src/coder/rle.c",
+]
+define_macros = [("PACKAGE_VERSION", '"1.5.5.12-56c74bf"')]
 if has_option("--debug"):
     define_macros.append(("MEMDEBUG", None))
 
@@ -76,15 +83,16 @@ compiler_directives = {
 }
 
 
-if Version(cython_version) >= Version("3.1.0a0"):
+if cython_version is not None and Version(cython_version) >= Version("3.1.0a0"):
     compiler_directives["freethreading_compatible"] = True
 
 extensions = [
     Extension(
         "bz3.backends.cython._bz3",
         c_sources,
-        include_dirs=["./dep/include"],
-        define_macros=define_macros,
+        depends=glob("dep/src/sys/crc*") + glob("dep/src/sys/cpu.*"),
+        include_dirs=["./dep/include", "./dep/src", "./dep/3rdparty/libsais"],
+        define_macros=define_macros + [("PYBZ3_BUILD_CRC", "1")],
         extra_compile_args=extra_compile_args,
         extra_link_args=extra_link_args,
     ),
@@ -114,6 +122,8 @@ install_requires = []
 setup_kw = {}
 if has_option("--use-cython"):
     print("building cython")
+    if sys.platform == "darwin":
+        os.system("brew install libomp")
     setup_requires.append("cython>=3.0.10")
     setup_kw["ext_modules"] = cythonize(
         extensions,
@@ -121,8 +131,8 @@ if has_option("--use-cython"):
     )
 if has_option("--use-cffi"):
     print("building cffi")
-    setup_requires.append("cffi>=1.0.0")
-    install_requires.append("cffi>=1.0.0")
+    setup_requires.append("cffi>=1.12")
+    install_requires.append("cffi>=1.12")
     setup_kw["cffi_modules"] = cffi_modules
 
 
@@ -141,7 +151,7 @@ def main():
         long_description=dis,
         author="synodriver",
         author_email="diguohuangjiajinweijun@gmail.com",
-        python_requires=">=3.6",
+        python_requires=">=3.10",
         setup_requires=setup_requires,
         install_requires=install_requires,
         license="LGPLv3",
@@ -154,12 +164,12 @@ def main():
             "Programming Language :: C",
             "Programming Language :: Cython",
             "Programming Language :: Python",
-            "Programming Language :: Python :: 3.8",
-            "Programming Language :: Python :: 3.9",
             "Programming Language :: Python :: 3.10",
             "Programming Language :: Python :: 3.11",
             "Programming Language :: Python :: 3.12",
             "Programming Language :: Python :: 3.13",
+            "Programming Language :: Python :: 3.14",
+            "Programming Language :: Python :: 3.15",
             "Programming Language :: Python :: Implementation :: CPython",
             "Programming Language :: Python :: Implementation :: PyPy",
         ],

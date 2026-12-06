@@ -8,13 +8,8 @@ from builtins import open as _builtin_open
 from threading import RLock
 from typing import IO
 
-from bz3.backends import BZ3Compressor, BZ3Decompressor
+from bz3.backends import BZ3Compressor, BZ3Decompressor, BZ3OmpCompressor, BZ3OmpDecompressor
 from bz3.compression import BaseStream, DecompressReader
-
-try:
-    from bz3.backends import BZ3OmpCompressor, BZ3OmpDecompressor
-except ImportError:
-    pass
 
 _MODE_CLOSED = 0
 _MODE_READ = 1
@@ -354,4 +349,7 @@ def decompress(data: bytes, num_threads: int = 1) -> bytes:
         decomp = BZ3OmpDecompressor(num_threads)
     else:
         raise ValueError("num_threads must greater or equal to 1")
-    return decomp.decompress(data)
+    result = decomp.decompress(data)
+    if decomp.unused_data:
+        raise ValueError("Truncated bzip3 stream")
+    return result

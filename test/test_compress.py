@@ -59,7 +59,7 @@ class TestCompress(TestCase):
             self.assertEqual(bytes(out2[:buffer_updated]), inp)
 
     def test_version(self):
-        self.assertTrue(isinstance(libversion(), str))
+        self.assertRegex(libversion(), r"^[0-9]+\.[0-9]+")
 
     def test_zerosize(self):
         self.assertEqual(bz3.decompress(bz3.compress(b"")), b"", 'fail to compress b""')

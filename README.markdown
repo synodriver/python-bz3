@@ -38,11 +38,11 @@ with bz3.open("test.bz3", "rt", encoding="utf-8", num_threads=4) as f:
     print(f.read())
 ```
 - use ```BZ3_USE_CFFI``` env var to specify a backend
-- ```num_threads``` is only available on cython backend which have openmp support
+- Both backends accept `num_threads`. Cython uses OpenMP and CFFI uses libbzip3's block workers.
 
 ### Public functions
 ```python
-from typing import IO, Optional, Union
+from typing import IO
 
 def compress_file(input: IO, output: IO, block_size: int) -> None: ...
 def decompress_file(input: IO, output: IO) -> None: ...
@@ -82,9 +82,9 @@ def bound(inp: int) -> int: ... # Return the recommended size of the output buff
 # High-level api
 # Compress a block of data into out buffer, zerocopy, both parameters accept objects which implements buffer-protocol.
 # out must be writabel, size of out must be at least equal to bound(len(inp))
-def compress_into(inp: Union[bytes, bytearray], out: bytearray) -> int: ...
+def compress_into(inp: bytes | bytearray, out: bytearray) -> int: ...
 # Decompress a block of data into out buffer, zerocopy
-def decompress_into(inp: Union[bytes, bytearray], out: bytearray) -> int: ...
+def decompress_into(inp: bytes | bytearray, out: bytearray) -> int: ...
 ```
 
 - Note, high-level api won't work with low-level api, see [this](https://github.com/kspalaiologos/bzip3/issues/70)

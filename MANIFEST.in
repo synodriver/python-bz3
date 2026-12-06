@@ -1,4 +1,5 @@
 recursive-include bz3  *
 recursive-include dep/include  *
 recursive-include dep/src  *
+recursive-include dep/3rdparty/libsais  *.c *.h LICENSE
 include README.markdown

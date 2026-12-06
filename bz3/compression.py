@@ -1,7 +1,8 @@
 """Copied from cpython to ensure compatibility"""
 
 import io
-from typing import Any, Callable, Dict
+from collections.abc import Callable
+from typing import Any
 
 BUFFER_SIZE = io.DEFAULT_BUFFER_SIZE  # Compressed data read chunk size
 
@@ -42,7 +43,7 @@ class DecompressReader(io.RawIOBase):
         self,
         fp: io.IOBase,
         decomp_factory: Callable,
-        **decomp_args: Dict[str, Any],
+        **decomp_args: dict[str, Any],
     ):
         self._fp = fp
         self._eof = False
@@ -70,6 +71,12 @@ class DecompressReader(io.RawIOBase):
     def seekable(self) -> bool:
         return self._fp.seekable()
 
+    def _read_compressed(self) -> bytes:
+        data = self._fp.read(BUFFER_SIZE)
+        if data == b"" and self._decompressor.unused_data:
+            raise ValueError("Truncated bzip3 stream")
+        return data
+
     def readinto(self, b) -> int:
         with memoryview(b) as view, view.cast("B") as byte_view:
             data = self.read(len(byte_view))
@@ -91,7 +98,7 @@ class DecompressReader(io.RawIOBase):
         # return any data. In this case, try again after reading another block.
         # try:
         while True:
-            rawblock = self._fp.read(BUFFER_SIZE)
+            rawblock = self._read_compressed()
             if not rawblock:
                 break
             self._buffer.extend(self._decompressor.decompress(rawblock))
@@ -111,7 +118,7 @@ class DecompressReader(io.RawIOBase):
 
     def readall(self) -> bytes:
         while True:
-            rawblock = self._fp.read(BUFFER_SIZE)
+            rawblock = self._read_compressed()
             if not rawblock:
                 break
             self._buffer.extend(self._decompressor.decompress(rawblock))
