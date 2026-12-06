@@ -71,10 +71,13 @@ class DecompressReader(io.RawIOBase):
     def seekable(self) -> bool:
         return self._fp.seekable()
 
-    def _read_compressed(self) -> bytes:
+    def _read_compressed(self) -> bytes | None:
         data = self._fp.read(BUFFER_SIZE)
-        if data == b"" and self._decompressor.unused_data:
-            raise ValueError("Truncated bzip3 stream")
+        if data == b"":
+            if self._decompressor.unused_data:
+                raise ValueError("Truncated bzip3 stream")
+            self._eof = True
+            self._size = self._pos + len(self._buffer)
         return data
 
     def readinto(self, b) -> int:
@@ -110,14 +113,12 @@ class DecompressReader(io.RawIOBase):
             del self._buffer[:size]
         else:  # 不够长了
             self._pos += len(self._buffer)
-            self._eof = True
-            self._size = self._pos
             ret = bytes(self._buffer)
             self._buffer.clear()
         return ret
 
     def readall(self) -> bytes:
-        while True:
+        while not self._eof:
             rawblock = self._read_compressed()
             if not rawblock:
                 break

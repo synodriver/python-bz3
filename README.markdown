@@ -40,6 +40,14 @@ with bz3.open("test.bz3", "rt", encoding="utf-8", num_threads=4) as f:
 - use ```BZ3_USE_CFFI``` env var to specify a backend
 - Both backends accept `num_threads`. Cython uses OpenMP and CFFI uses libbzip3's block workers.
 
+### Free-threaded Python and thread safety
+
+Both the Cython and CFFI backends support free-threaded CPython (`3 - Stable`). Threads can process independent streams concurrently. Each call to `bz3.compress()` or `bz3.decompress()` creates its own codec instance.
+
+If threads share a streaming compressor or decompressor, use one lock for all calls on that instance, including `flush()`. Hold the lock until the returned bytes have been written to the destination so that chunks stay in stream order. This applies to the parallel codec classes too. Their worker threads process blocks within a single call. In tests with the GIL disabled, concurrent calls to `compress()` on the same instance emitted duplicate file headers on both backends, and the resulting streams failed to decompress.
+
+For a shared output file, open it once with `bz3.open(path, "wb")`. Each `BZ3File.write()` holds an internal lock across compression and the underlying write. If your application requires a particular order among writers, arrange that order before calling `write()`.
+
 ### Public functions
 ```python
 from typing import IO
