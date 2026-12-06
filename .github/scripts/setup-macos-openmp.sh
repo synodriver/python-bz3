@@ -12,7 +12,7 @@ echo "b5cb9ea68b217f165f84e0d1aef115b11524ba5513c14517da52fc40e61ef4ea  $archive
 
 # Use the dylib's install name so delocate can find and bundle it in each wheel.
 sudo tar -xzf "$archive" -C / usr/local/include/omp.h usr/local/lib/libomp.dylib
-xcrun lipo -verify_arch x86_64 arm64 /usr/local/lib/libomp.dylib
+xcrun lipo /usr/local/lib/libomp.dylib -verify_arch x86_64 arm64
 {
     echo "DEVELOPER_DIR=$DEVELOPER_DIR"
     echo "MACOSX_DEPLOYMENT_TARGET=11.0"
