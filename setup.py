@@ -28,7 +28,7 @@ if sys.platform.startswith("win"):
     extra_link_args = ["-openmp"]
 elif sys.platform.startswith("darwin"):
     extra_compile_args = ["-Xpreprocessor", "-fopenmp"]
-    extra_link_args = ["-L/usr/local/lib", "-lomp"]
+    extra_link_args = ["-lomp"]
 else:
     extra_compile_args = ["-fopenmp"]
     extra_link_args = ["-fopenmp"]
@@ -122,8 +122,6 @@ install_requires = []
 setup_kw = {}
 if has_option("--use-cython"):
     print("building cython")
-    if sys.platform == "darwin":
-        os.system("brew install libomp")
     setup_requires.append("cython>=3.0.10")
     setup_kw["ext_modules"] = cythonize(
         extensions,

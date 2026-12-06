@@ -18,13 +18,15 @@ jobs:
             linux-arch: riscv64
           - os: windows-2025
           - os: macos-latest
+            macos-arch: "arm64 universal2"
           - os: macos-15-intel
+            macos-arch: x86_64
       fail-fast: false
     env:
       CIBW_BEFORE_BUILD: pip install -r requirements.txt
       CIBW_ARCHS_LINUX: ${{ matrix.linux-arch || 'auto' }}
       CIBW_ARCHS_WINDOWS: "AMD64 x86 ARM64"
-      CIBW_ARCHS_MACOS: "x86_64 universal2 arm64"
+      CIBW_ARCHS_MACOS: ${{ matrix.macos-arch || 'auto' }}
       CIBW_ENVIRONMENT: USE-CYTHON="1" USE-CFFI="1"
       CIBW_PROJECT_REQUIRES_PYTHON: ">=3.10"
       CIBW_ALLOW_EMPTY: True
@@ -41,6 +43,9 @@ jobs:
       uses: docker/setup-qemu-action@v4
       with:
         platforms: riscv64
+    - name: Set up macOS OpenMP
+      if: runner.os == 'macOS'
+      run: bash .github/scripts/setup-macos-openmp.sh
     - name: Install cibuildwheel
       run: python -m pip install cibuildwheel==4.3.4
     - name: Build wheels
