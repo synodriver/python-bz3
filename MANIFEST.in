@@ -3,3 +3,4 @@ recursive-include dep/include  *
 recursive-include dep/src  *
 recursive-include dep/3rdparty/libsais  *.c *.h LICENSE
 include README.markdown
+include .github/scripts/repair-windows-arm64.ps1

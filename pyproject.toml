@@ -1,3 +1,7 @@
 [build-system]
 requires = ["setuptools", "cython>=3.1.0a1", "cffi"]
 build-backend = "setuptools.build_meta"
+
+[[tool.cibuildwheel.overrides]]
+select = "*-win_arm64"
+repair-wheel-command = 'powershell -NoProfile -File "{package}/.github/scripts/repair-windows-arm64.ps1" "{wheel}" "{dest_dir}"'
