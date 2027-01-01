@@ -7,7 +7,10 @@ import sys
 import bz3
 
 sys.path.append(".")
+import io
 import os
+import tarfile
+import tempfile
 from random import randint
 from unittest import TestCase
 
@@ -20,30 +23,67 @@ from bz3 import (
     libversion,
 )
 from bz3 import open as bz3_open
-from bz3 import test_file
+from bz3 import test_file as bz3_test_file
 
 # os.environ["BZ3_USE_CFFI"] = "1"
 
 
+def _create_test_tar(path: str) -> bytes:
+    entries = (
+        ("repetitive.bin", b"bzip3-test-block-" * 70000),
+        ("bytes.bin", bytes(range(256)) * 4500),
+    )
+    with tarfile.open(path, "w") as tf:
+        for name, payload in entries:
+            info = tarfile.TarInfo(name=name)
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+    with open(path, "rb") as f:
+        return f.read()
+
+
 class TestCompress(TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        self.tmpdir = self._tmpdir.name
+
+    def _path(self, name: str) -> str:
+        return os.path.join(self.tmpdir, name)
+
     def test_compress(self):
-        with open("test_input.tar", "rb") as inp, open("compressed.bz3", "wb") as out:
+        input_path = self._path("test_input.tar")
+        compressed_path = self._path("compressed.bz3")
+        _create_test_tar(input_path)
+        with open(input_path, "rb") as inp, open(compressed_path, "wb") as out:
             compress_file(inp, out, 1000 * 1000)
+        with open(compressed_path, "rb") as inp:
+            self.assertTrue(bz3_test_file(inp, True))
 
     def test_decompress(self):
-        with open("compressed.bz3", "rb") as inp, open("output.tar", "wb") as out:
+        input_path = self._path("test_input.tar")
+        compressed_path = self._path("compressed.bz3")
+        output_path = self._path("output.tar")
+        expected = _create_test_tar(input_path)
+        with open(input_path, "rb") as inp, open(compressed_path, "wb") as out:
+            compress_file(inp, out, 1000 * 1000)
+        with open(compressed_path, "rb") as inp, open(output_path, "wb") as out:
             decompress_file(inp, out)
+        with open(output_path, "rb") as out:
+            self.assertEqual(out.read(), expected)
 
     def test_filelike_write(self):
-        with bz3_open("test.bz3", "wt", encoding="utf-8") as f:
+        path = self._path("test.bz3")
+        with bz3_open(path, "wt", encoding="utf-8") as f:
             f.write("test data")
-        with bz3_open("test.bz3", "rt", encoding="utf-8") as f:
+        with bz3_open(path, "rt", encoding="utf-8") as f:
             self.assertEqual(f.read(), "test data")
 
     def test_filelike_seek(self):
-        with bz3_open("test.bz3", "wt", encoding="utf-8") as f:
+        path = self._path("test.bz3")
+        with bz3_open(path, "wt", encoding="utf-8") as f:
             f.write("test data")
-        with bz3_open("test.bz3", "rb") as f:
+        with bz3_open(path, "rb") as f:
             f.seek(0, 2)
             f.seek(0, 0)
             self.assertEqual(f.read(), b"test data")
